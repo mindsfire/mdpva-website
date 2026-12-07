@@ -22,3 +22,7 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# local Worker secrets (wrangler dev)
+.dev.vars
+.wrangler/
