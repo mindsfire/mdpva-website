@@ -25,9 +25,15 @@ From a machine logged in to the Cloudflare account that owns mdpva.org
 (`npx wrangler login`):
 
 ```sh
-npx wrangler secret put PREVIEW_CODE   # paste the team code
-npx wrangler secret put LAUNCH_CODE    # paste the stage code
+npx wrangler versions secret put PREVIEW_CODE   # paste the team code
+npx wrangler versions secret put LAUNCH_CODE    # paste the stage code
 ```
+
+Use `versions secret put`, not plain `secret put`. Pushing a branch makes
+Cloudflare build an undeployed preview version, and plain `secret put` then
+refuses with "the latest version of your Worker isn't currently deployed".
+`versions secret put` stores the secrets without deploying anything, and the
+next deploy from `main` keeps them.
 
 Then merge to `main`. The usual Cloudflare deploy runs, and on that first
 deploy Wrangler creates the `LAUNCH_STATE` KV namespace by itself.
@@ -42,6 +48,9 @@ Check after deploying:
   both show the teaser.
 - `https://mdpva.org/?preview=<team code>` shows the real site, and keeps showing
   it in that browser (remembered for 60 days).
+- If the preview link only shows the teaser, the secrets didn't carry over.
+  Run plain `npx wrangler secret put PREVIEW_CODE` and `... LAUNCH_CODE` now.
+  The latest version is deployed at this point, so the plain command works.
 
 ## 2. The two links
 
@@ -54,7 +63,7 @@ Add `?rehearsal` to the launch link to run the full show **without launching**:
 `https://mdpva.org/launch/<stage code>?rehearsal`
 
 Keep both codes inside the team. If one leaks, change it with
-`wrangler secret put` (old links stop working right away).
+`npx wrangler secret put <NAME>` (old links stop working right away).
 
 ## 3. Rehearse (by 19 December, at the venue)
 
