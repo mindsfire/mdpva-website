@@ -1,11 +1,24 @@
 {
   "name": "mdpva-website",
   "compatibility_date": "2024-09-23",
-  // Static-assets-only hosting: serve the built site from ./dist with no Worker
-  // server code (no adapter). This keeps the site fully static, so images are
-  // served as plain files and there is no /_image runtime endpoint.
+  // The site is static (built by Astro into ./dist). Until launch day, a tiny
+  // Worker (worker/index.js) sits in front of it and shows the "launching soon"
+  // teaser to the public, while the team previews the real site with a secret
+  // link. See ignition/LAUNCH.md for the full setup and launch-day steps.
+  "main": "worker/index.js",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Pages go through the gate; built assets, uploads and the CMS skip the
+    // Worker entirely (cheaper, and they hold nothing secret).
+    "run_worker_first": ["/*", "!/_astro/*", "!/uploads/*", "!/admin/*"]
+  },
+  // Holds the single "launched" flag. Wrangler creates the namespace
+  // automatically on the first deploy.
+  "kv_namespaces": [{ "binding": "LAUNCH_STATE" }],
+  "vars": {
+    // Set to "off" and redeploy to bypass the gate (site fully public).
+    "PRELAUNCH_GATE": "on"
   },
   // Custom domains. On `wrangler deploy` (from an account that owns the mdpva.org
   // zone), Cloudflare provisions these domains + their DNS records automatically.

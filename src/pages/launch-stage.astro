@@ -1,0 +1,621 @@
+---
+// Stage launch screen. Never linked or listed, and not reachable at this
+// path: the pre-launch Worker serves it only at /launch/<LAUNCH_CODE>.
+//
+// Flow: setup panel (operator) -> "Arm" (full screen, President's view) ->
+// any press starts a 5-second countdown, the site is launched, a shutter
+// sound + flash plays and the aperture opens onto the live homepage.
+// Add ?rehearsal to the launch link to run everything without launching.
+import "@fontsource/archivo/400.css";
+import "@fontsource/archivo/600.css";
+import "@fontsource/newsreader/400.css";
+import "@fontsource/newsreader/500.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>MDPVA · Website launch</title>
+    <link rel="icon" type="image/png" href="/icon.png" />
+  </head>
+  <body data-state="setup">
+    <!-- The real homepage, preloaded behind the aperture. -->
+    <iframe id="site" src="/" title="MDPVA website" tabindex="-1"></iframe>
+
+    <!-- What is seen through the aperture before it opens. -->
+    <div id="lens" aria-hidden="true">
+      <img id="lens-logo" src="/uploads/mdpva-logo.png" alt="" width="180" height="180" />
+      <div id="count"></div>
+    </div>
+
+    <svg id="iris" aria-hidden="true">
+      <defs>
+        <radialGradient id="body" cx="50%" cy="50%" r="70%">
+          <stop offset="0%" stop-color="#2c2416"></stop>
+          <stop offset="100%" stop-color="#0d0b08"></stop>
+        </radialGradient>
+        <mask id="hole" maskUnits="userSpaceOnUse">
+          <rect id="mask-rect" fill="white"></rect>
+          <polygon id="mask-hex" fill="black"></polygon>
+        </mask>
+        <path id="ring-path"></path>
+      </defs>
+      <rect id="body-rect" fill="url(#body)" mask="url(#hole)"></rect>
+      <g id="blades"></g>
+      <g id="ring">
+        <circle id="ring-inner"></circle>
+        <circle id="ring-outer"></circle>
+        <g id="ticks"></g>
+        <text id="ring-text">
+          <textPath href="#ring-path" startOffset="0"
+            >MYSURU DISTRICT PHOTOGRAPHERS &amp; VIDEOGRAPHERS ASSOCIATION · SINCE 2001 · 25 YEARS ·</textPath
+          >
+        </text>
+      </g>
+    </svg>
+
+    <div id="caption">
+      <div id="caption-site">mdpva.org</div>
+      <div id="caption-hint">Press the shutter to launch</div>
+    </div>
+
+    <div id="flash" aria-hidden="true"></div>
+    <div id="toast" role="status"></div>
+    <div id="dot" title="Launch status" aria-hidden="true"></div>
+
+    <section id="setup" aria-labelledby="setup-title">
+      <p class="eyebrow">MDPVA · Stage screen</p>
+      <h1 id="setup-title">Website launch</h1>
+
+      <dl>
+        <div>
+          <dt>Public site</dt>
+          <dd id="status"><span class="pill pill-wait">Checking…</span></dd>
+        </div>
+        <div>
+          <dt>Mode</dt>
+          <dd id="mode"></dd>
+        </div>
+      </dl>
+
+      <button id="arm" type="button">Arm launch screen</button>
+
+      <ol>
+        <li>Arming makes the page full screen and shows the aperture to the audience.</li>
+        <li>
+          After that, <strong>any press</strong> launches: Space, Enter, a presenter clicker,
+          or a click / tap anywhere.
+        </li>
+        <li>Press <kbd>Esc</kbd> to disarm and come back here.</li>
+      </ol>
+
+      <p class="links">
+        <a id="mode-switch" href="#"></a>
+        <button id="undo" type="button" hidden>Hide the site again (undo launch)</button>
+      </p>
+    </section>
+
+    <style is:global>
+      :root {
+        --ink: #161513;
+        --cream: #f4f3ef;
+        --gold: #c9bc7e;
+        --warm: #241c11;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #0d0b08;
+        color: var(--cream);
+        font-family: "Archivo", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      #site, #lens, #iris, #flash {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      #site { z-index: 0; background: #fff; }
+      #lens {
+        z-index: 1;
+        display: grid;
+        place-items: center;
+        background:
+          radial-gradient(circle at 42% 38%, rgb(255 255 255 / 0.10), transparent 18%),
+          radial-gradient(circle at 50% 50%, #3a3122 0%, #15110b 32%, #080706 60%);
+      }
+      #lens > * { grid-area: 1 / 1; }
+      #lens-logo { width: 13vmin; height: 13vmin; opacity: 0.92; transition: opacity 0.4s; }
+      #count {
+        font-family: "Newsreader", Georgia, serif;
+        font-weight: 400;
+        line-height: 1;
+        color: var(--cream);
+        font-size: 18vmin;
+        opacity: 0;
+        transition: font-size 0.35s ease;
+      }
+      #iris { z-index: 2; }
+      #blades line { stroke: rgb(201 188 126 / 0.30); stroke-width: 1.4; }
+      #ring { transition: opacity 0.5s; }
+      #ring-inner { fill: none; stroke: rgb(201 188 126 / 0.55); stroke-width: 2; }
+      #ring-outer { fill: none; stroke: rgb(201 188 126 / 0.18); stroke-width: 1; }
+      #ticks line { stroke: rgb(201 188 126 / 0.45); stroke-width: 1.4; }
+      #ring-text {
+        fill: rgb(201 188 126 / 0.75);
+        font-family: "Archivo", sans-serif;
+        font-weight: 600;
+        letter-spacing: 0.32em;
+      }
+      #caption {
+        position: fixed;
+        z-index: 3;
+        left: 0;
+        right: 0;
+        text-align: center;
+        pointer-events: none;
+        transition: opacity 0.5s;
+      }
+      #caption-site {
+        font-family: "Newsreader", Georgia, serif;
+        font-size: clamp(28px, 5vmin, 64px);
+        letter-spacing: 0.02em;
+      }
+      #caption-hint {
+        margin-top: 0.6em;
+        font-size: clamp(12px, 1.6vmin, 18px);
+        font-weight: 600;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        color: var(--gold);
+        animation: breathe 2.8s ease-in-out infinite;
+      }
+      @keyframes breathe { 50% { opacity: 0.45; } }
+      #flash { z-index: 5; background: #fff; opacity: 0; pointer-events: none; }
+      #toast {
+        position: fixed;
+        z-index: 6;
+        left: 50%;
+        bottom: 6vh;
+        transform: translate(-50%, 12px);
+        padding: 14px 26px;
+        border-radius: 999px;
+        background: rgb(22 21 19 / 0.88);
+        color: var(--cream);
+        font-family: "Newsreader", Georgia, serif;
+        font-size: clamp(18px, 2.4vmin, 30px);
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.6s, transform 0.6s;
+      }
+      #toast.show { opacity: 1; transform: translate(-50%, 0); }
+      #dot {
+        position: fixed;
+        z-index: 7;
+        left: 10px;
+        bottom: 10px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        opacity: 0;
+        pointer-events: none;
+      }
+      #dot[data-s="sending"] { opacity: 0.6; background: #e0b341; }
+      #dot[data-s="retrying"] { opacity: 0.8; background: #e0574a; }
+      #dot[data-s="live"] { opacity: 0.45; background: #5bbf73; }
+      #dot[data-s="rehearsal"] { opacity: 0.6; background: #7aa7e0; }
+
+      /* Setup panel (operator only) */
+      #setup {
+        position: fixed;
+        z-index: 8;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: min(520px, calc(100% - 32px));
+        max-height: calc(100% - 32px);
+        overflow: auto;
+        padding: 28px;
+        border: 1px solid rgb(201 188 126 / 0.25);
+        border-radius: 14px;
+        background: rgb(22 21 19 / 0.94);
+        box-shadow: 0 30px 80px rgb(0 0 0 / 0.5);
+      }
+      body:not([data-state="setup"]) #setup { display: none; }
+      .eyebrow {
+        margin: 0;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--gold);
+      }
+      #setup h1 {
+        margin: 6px 0 18px;
+        font-family: "Newsreader", Georgia, serif;
+        font-weight: 500;
+        font-size: 32px;
+      }
+      #setup dl { margin: 0 0 20px; display: grid; gap: 10px; }
+      #setup dl div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      #setup dt { font-size: 14px; color: rgb(244 243 239 / 0.65); }
+      #setup dd { margin: 0; font-size: 14px; }
+      .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+      .pill-wait { background: rgb(244 243 239 / 0.1); }
+      .pill-hidden { background: rgb(224 179 65 / 0.18); color: #f0cd6e; }
+      .pill-live { background: rgb(91 191 115 / 0.18); color: #7fd696; }
+      .pill-error { background: rgb(224 87 74 / 0.18); color: #f08a7f; }
+      .pill-rehearsal { background: rgb(122 167 224 / 0.18); color: #a9c8f0; }
+      #arm {
+        width: 100%;
+        padding: 15px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--gold);
+        color: var(--ink);
+        font: 600 15px/1 "Archivo", sans-serif;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      #arm:hover { background: #d8cc93; }
+      #setup ol { margin: 20px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.55; color: rgb(244 243 239 / 0.75); }
+      #setup ol li + li { margin-top: 6px; }
+      kbd { padding: 1px 6px; border: 1px solid rgb(244 243 239 / 0.3); border-radius: 4px; font-size: 12px; }
+      .links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin: 20px 0 0; font-size: 13px; }
+      .links a { color: var(--gold); }
+      #undo { padding: 0; border: 0; background: none; color: #f08a7f; font: inherit; text-decoration: underline; cursor: pointer; }
+
+      body[data-state="armed"], body[data-state="countdown"] { cursor: none; }
+      body[data-state="setup"] #caption-hint { animation: none; opacity: 0.35; }
+      body[data-state="countdown"] #caption-hint, body[data-state="countdown"] #lens-logo { opacity: 0; }
+      body[data-state="countdown"] #count { opacity: 1; }
+      body[data-state="done"] #lens, body[data-state="done"] #iris, body[data-state="done"] #caption { display: none; }
+    </style>
+
+    <script>
+      const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as T;
+      const SVG = "http://www.w3.org/2000/svg";
+
+      // ---- Mode & endpoints ------------------------------------------------
+      const base = location.pathname.replace(/\/$/, "");
+      const params = new URLSearchParams(location.search);
+      const rehearsal = params.has("rehearsal");
+
+      const modeEl = $("#mode");
+      const modeSwitch = $<HTMLAnchorElement>("#mode-switch");
+      modeEl.innerHTML = rehearsal
+        ? '<span class="pill pill-rehearsal">Rehearsal: will not launch</span>'
+        : '<span class="pill pill-live">Live launch</span>';
+      modeSwitch.textContent = rehearsal ? "Switch to live launch" : "Switch to rehearsal mode";
+      modeSwitch.href = rehearsal ? base : `${base}?rehearsal`;
+
+      // ---- Status in the setup panel --------------------------------------
+      const statusEl = $("#status");
+      const undoBtn = $<HTMLButtonElement>("#undo");
+      let isLive = false;
+
+      async function refreshStatus() {
+        try {
+          const res = await fetch(`${base}/status`, { cache: "no-store" });
+          if (!res.ok) throw new Error(String(res.status));
+          isLive = (await res.json()).launched;
+          statusEl.innerHTML = isLive
+            ? '<span class="pill pill-live">Live: everyone can see it</span>'
+            : '<span class="pill pill-hidden">Hidden: teaser showing</span>';
+          undoBtn.hidden = !isLive;
+        } catch {
+          statusEl.innerHTML = '<span class="pill pill-error">Cannot reach the site: check internet</span>';
+        }
+      }
+      refreshStatus();
+      setInterval(() => state === "setup" && refreshStatus(), 10000);
+
+      undoBtn.addEventListener("click", async () => {
+        if (!confirm("Hide the website from the public again?")) return;
+        await fetch(`${base}/reset`, { method: "POST" }).catch(() => {});
+        refreshStatus();
+      });
+
+      // ---- Aperture geometry ----------------------------------------------
+      const iris = $<SVGSVGElement>("#iris");
+      const maskRect = $<SVGRectElement>("#mask-rect");
+      const bodyRect = $<SVGRectElement>("#body-rect");
+      const maskHex = $<SVGPolygonElement>("#mask-hex");
+      const blades = $<SVGGElement>("#blades");
+      const ringEl = $<SVGGElement>("#ring");
+      const caption = $("#caption");
+      const count = $("#count");
+
+      const bladeLines: SVGLineElement[] = [];
+      for (let i = 0; i < 6; i++) {
+        const l = document.createElementNS(SVG, "line");
+        blades.appendChild(l);
+        bladeLines.push(l);
+      }
+
+      let W = 0, H = 0, R_ARM = 0, R_MAX = 0;
+      let R = 0; // current aperture radius (px)
+      let rotOffset = 0; // extra rotation used while opening
+
+      function layout() {
+        W = innerWidth;
+        H = innerHeight;
+        const m = Math.min(W, H);
+        R_ARM = m * 0.2;
+        R_MAX = (Math.hypot(W, H) / 2 / Math.cos(Math.PI / 6)) * 1.08;
+        iris.setAttribute("viewBox", `${-W / 2} ${-H / 2} ${W} ${H}`);
+        // The mask region must span the whole (centred) viewBox, or the
+        // default region leaves part of the screen unmasked.
+        for (const r of [$("#hole"), maskRect, bodyRect]) {
+          r.setAttribute("x", String(-W / 2));
+          r.setAttribute("y", String(-H / 2));
+          r.setAttribute("width", String(W));
+          r.setAttribute("height", String(H));
+        }
+
+        // Lens ring with ticks and the association's name around it.
+        const ri = R_ARM * 1.16, ro = R_ARM * 1.5, rt = R_ARM * 1.3;
+        $("#ring-inner").setAttribute("r", String(ri));
+        $("#ring-outer").setAttribute("r", String(ro));
+        $("#ring-path").setAttribute(
+          "d",
+          `M 0 ${-rt} A ${rt} ${rt} 0 1 1 0 ${rt} A ${rt} ${rt} 0 1 1 0 ${-rt}`,
+        );
+        const text = $("#ring-text");
+        text.setAttribute("font-size", String(Math.max(9, R_ARM * 0.075)));
+        const ticks = $<SVGGElement>("#ticks");
+        ticks.innerHTML = "";
+        for (let i = 0; i < 60; i++) {
+          const a = (i / 60) * Math.PI * 2;
+          const len = i % 5 === 0 ? R_ARM * 0.06 : R_ARM * 0.03;
+          const t = document.createElementNS(SVG, "line");
+          t.setAttribute("x1", String(Math.cos(a) * ri));
+          t.setAttribute("y1", String(Math.sin(a) * ri));
+          t.setAttribute("x2", String(Math.cos(a) * (ri + len)));
+          t.setAttribute("y2", String(Math.sin(a) * (ri + len)));
+          ticks.appendChild(t);
+        }
+
+        caption.style.top = `${H / 2 + R_ARM * 1.72}px`;
+        if (state === "setup" || state === "armed") R = R_ARM;
+        draw();
+      }
+
+      // Classic six-blade iris: a hexagonal hole whose sides extend outwards
+      // as blade edges. It turns slightly as it opens and closes.
+      function draw() {
+        const rot = (50 * (1 - Math.sqrt(Math.max(R, 0) / R_ARM)) + rotOffset) * (Math.PI / 180);
+        const pts: [number, number][] = [];
+        for (let k = 0; k < 6; k++) {
+          const a = rot + (k * Math.PI) / 3;
+          pts.push([Math.cos(a) * R, Math.sin(a) * R]);
+        }
+        maskHex.setAttribute("points", pts.map((p) => p.join(",")).join(" "));
+        const far = Math.hypot(W, H) * 2;
+        for (let k = 0; k < 6; k++) {
+          const [x1, y1] = pts[k];
+          const [x2, y2] = pts[(k + 1) % 6];
+          // Direction of this side (fallback for a fully closed aperture).
+          let dx = x2 - x1, dy = y2 - y1;
+          let d = Math.hypot(dx, dy);
+          if (d < 0.001) {
+            const a = rot + (k * Math.PI) / 3 + (2 * Math.PI) / 3;
+            dx = Math.cos(a); dy = Math.sin(a); d = 1;
+          }
+          const l = bladeLines[k];
+          l.setAttribute("x1", String(x1));
+          l.setAttribute("y1", String(y1));
+          l.setAttribute("x2", String(x2 + (dx / d) * far));
+          l.setAttribute("y2", String(y2 + (dy / d) * far));
+        }
+      }
+
+      function tween(to: number, ms: number, ease = (t: number) => 1 - Math.pow(1 - t, 3)) {
+        const from = R;
+        const start = performance.now();
+        return new Promise<void>((resolve) => {
+          const step = (now: number) => {
+            const t = Math.min((now - start) / ms, 1);
+            R = from + (to - from) * ease(t);
+            draw();
+            if (t < 1) requestAnimationFrame(step);
+            else resolve();
+          };
+          requestAnimationFrame(step);
+        });
+      }
+
+      // ---- Sound (synthesised, no files needed) ---------------------------
+      let audio: AudioContext | null = null;
+      function ensureAudio() {
+        try {
+          audio ??= new AudioContext();
+          if (audio.state === "suspended") audio.resume();
+        } catch {
+          audio = null;
+        }
+      }
+      function tick() {
+        if (!audio) return;
+        const t = audio.currentTime;
+        const o = audio.createOscillator();
+        const g = audio.createGain();
+        o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.18, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+        o.connect(g).connect(audio.destination);
+        o.start(t);
+        o.stop(t + 0.1);
+      }
+      function shutterSound() {
+        if (!audio) return;
+        const burst = (at: number, dur: number, gain: number, freq: number) => {
+          const ctx = audio!;
+          const len = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const f = ctx.createBiquadFilter();
+          f.type = "bandpass";
+          f.frequency.value = freq;
+          f.Q.value = 0.8;
+          const g = ctx.createGain();
+          g.gain.value = gain;
+          src.connect(f).connect(g).connect(ctx.destination);
+          src.start(ctx.currentTime + at);
+        };
+        // Mirror slap + shutter curtain: two quick mechanical clicks.
+        burst(0, 0.05, 1.6, 2600);
+        burst(0.075, 0.07, 1.2, 1800);
+      }
+
+      // ---- Launch request (retries until confirmed) ------------------------
+      const dot = $("#dot");
+      async function sendLaunch() {
+        if (rehearsal) {
+          dot.dataset.s = "rehearsal";
+          return;
+        }
+        dot.dataset.s = "sending";
+        for (;;) {
+          try {
+            const res = await fetch(`${base}/go`, { method: "POST", cache: "no-store" });
+            if (res.ok && (await res.json()).launched) {
+              dot.dataset.s = "live";
+              return;
+            }
+          } catch {
+            /* network hiccup: retry */
+          }
+          dot.dataset.s = "retrying";
+          await new Promise((r) => setTimeout(r, 2500));
+        }
+      }
+
+      // ---- States ---------------------------------------------------------
+      type State = "setup" | "armed" | "countdown" | "done";
+      let state: State = "setup";
+      const setState = (s: State) => {
+        state = s;
+        document.body.dataset.state = s;
+      };
+
+      let wakeLock: { release(): Promise<void> } | null = null;
+
+      async function arm() {
+        ensureAudio();
+        setState("armed");
+        try {
+          await document.documentElement.requestFullscreen?.();
+        } catch {
+          /* phones / browsers without fullscreen: carry on */
+        }
+        try {
+          wakeLock = await (navigator as any).wakeLock?.request("screen");
+        } catch {
+          /* optional */
+        }
+      }
+
+      function disarm() {
+        if (state !== "armed") return;
+        setState("setup");
+        wakeLock?.release().catch(() => {});
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        refreshStatus();
+      }
+
+      const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      const toast = $("#toast");
+      const flash = $("#flash");
+
+      async function launch() {
+        if (state !== "armed") return;
+        setState("countdown");
+        ensureAudio();
+        sendLaunch(); // starts now, gives the change a head start
+
+        // 5 → 1: the aperture stops down with every count.
+        const steps = [5, 4, 3, 2, 1];
+        for (let i = 0; i < steps.length; i++) {
+          const r = R_ARM * (1 - (i + 1) * 0.13);
+          count.textContent = String(steps[i]);
+          count.style.fontSize = `${r * 0.95}px`;
+          tick();
+          tween(r, 350);
+          await sleep(1000);
+        }
+
+        // Shutter: close, click, flash, open onto the live site.
+        count.style.opacity = "0";
+        await tween(0, 140, (t) => t * t);
+        shutterSound();
+        flash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: "ease-out", fill: "forwards" });
+        ringEl.style.opacity = "0";
+        caption.style.opacity = "0";
+        $("#lens").style.visibility = "hidden";
+        const startOffset = performance.now();
+        const spin = () => {
+          rotOffset = -40 * Math.min((performance.now() - startOffset) / 1500, 1);
+          if (state === "countdown") requestAnimationFrame(spin);
+        };
+        spin();
+        await tween(R_MAX, 1500, (t) => 1 - Math.pow(1 - t, 4));
+        setState("done");
+
+        toast.textContent = rehearsal ? "Rehearsal complete: site not launched · press R to reset" : "mdpva.org is now live";
+        toast.classList.add("show");
+        if (!rehearsal) setTimeout(() => toast.classList.remove("show"), 5000);
+        document.body.style.cursor = "";
+      }
+
+      // ---- Input ----------------------------------------------------------
+      $("#arm").addEventListener("click", (e) => {
+        e.stopPropagation();
+        arm();
+      });
+
+      const TRIGGER_KEYS = new Set([
+        " ", "Enter", "PageDown", "PageUp", "ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp",
+        "b", "B", ".", "F5",
+      ]);
+
+      addEventListener("keydown", (e) => {
+        if (state === "armed") {
+          if (e.key === "Escape") return disarm();
+          if (TRIGGER_KEYS.has(e.key) && !e.repeat) {
+            e.preventDefault();
+            launch();
+          }
+        } else if (state === "countdown") {
+          if (TRIGGER_KEYS.has(e.key)) e.preventDefault();
+        } else if (state === "done" && rehearsal && (e.key === "r" || e.key === "R")) {
+          location.reload();
+        }
+      });
+
+      addEventListener("pointerdown", (e) => {
+        if (state === "armed" && e.button === 0) launch();
+      });
+
+      document.addEventListener("fullscreenchange", () => {
+        if (!document.fullscreenElement && state === "armed") disarm();
+      });
+
+      addEventListener("resize", layout);
+      layout();
+    </script>
+  </body>
+</html>

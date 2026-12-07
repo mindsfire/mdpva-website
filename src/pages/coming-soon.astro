@@ -1,0 +1,103 @@
+---
+// "Launching soon" teaser. Never linked or listed: the pre-launch Worker
+// (worker/index.js) serves this page in place of every URL until the
+// Honorary President launches the site on stage.
+import "@fontsource/archivo/400.css";
+import "@fontsource/archivo/600.css";
+import "@fontsource/newsreader/400.css";
+import "@fontsource/newsreader/500.css";
+import "@fontsource/newsreader/400-italic.css";
+import "../styles/global.css";
+
+const title = "MDPVA · Launching soon";
+const description =
+  "The new website of the Mysuru District Photographers and Videographers Association ® launches at our 25th Anniversary Celebration on 20 December 2026.";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/apple-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MDPVA" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="https://mdpva.org/uploads/hero-1.jpg" />
+  </head>
+  <body class="bg-mdpva-hero-dark">
+    <main
+      class="relative isolate flex min-h-dvh flex-col overflow-hidden bg-mdpva-hero-dark px-5 py-6 text-mdpva-cream sm:px-8 sm:py-8 lg:px-16"
+    >
+      <img
+        src="/uploads/hero-1.jpg"
+        alt=""
+        aria-hidden="true"
+        class="absolute inset-0 -z-20 h-full w-full object-cover opacity-35"
+      />
+      <div
+        class="absolute inset-0 -z-10"
+        style="background: radial-gradient(ellipse at 50% 40%, rgb(36 28 17 / 0.55), rgb(22 21 19 / 0.94) 75%);"
+      >
+      </div>
+
+      <header class="flex items-center gap-2.5">
+        <img src="/uploads/mdpva-logo.png" alt="" class="h-10 w-10 sm:h-11 sm:w-11" width="180" height="180" />
+        <span class="font-serif text-2xl font-semibold tracking-wide">MDPVA</span>
+      </header>
+
+      <section class="mx-auto flex w-full max-w-[760px] flex-1 flex-col items-center justify-center py-16 text-center">
+        <p class="text-[11px] font-semibold tracking-[0.24em] text-mdpva-gold uppercase sm:text-xs">
+          Since 2001 · Mysuru
+        </p>
+        <h1 class="mt-5 font-serif text-[2.6rem] leading-[1.08] font-normal sm:text-6xl">
+          Our new website is <em class="text-mdpva-gold">almost here.</em>
+        </h1>
+        <p class="mt-6 max-w-[560px] text-base leading-relaxed text-mdpva-cream/75 sm:text-lg">
+          The Mysuru District Photographers and Videographers Association ® unveils its new home
+          on the web at our 25th Anniversary Celebration.
+        </p>
+
+        <div class="mt-10 flex flex-col items-center gap-1 border-y border-mdpva-cream/15 px-6 py-5 sm:flex-row sm:gap-4">
+          <span class="font-serif text-xl">20 December 2026</span>
+          <span class="hidden text-mdpva-gold sm:inline" aria-hidden="true">·</span>
+          <span class="text-sm tracking-wide text-mdpva-cream/70">J K Grounds, Mysuru</span>
+        </div>
+      </section>
+
+      <footer class="flex flex-col items-center gap-3 text-sm text-mdpva-cream/60 sm:flex-row sm:justify-between">
+        <div class="flex flex-wrap justify-center gap-x-5 gap-y-1">
+          <a href="mailto:mdpvamysore2001@gmail.com" class="text-mdpva-cream/70 hover:text-mdpva-cream">mdpvamysore2001@gmail.com</a>
+          <a href="tel:+919482065947" class="text-mdpva-cream/70 hover:text-mdpva-cream">+91 94820 65947</a>
+        </div>
+        <div class="flex gap-5">
+          <a href="https://facebook.com/mdpva" target="_blank" rel="noopener noreferrer" class="text-mdpva-cream/70 hover:text-mdpva-cream">Facebook</a>
+          <a href="https://instagram.com/mdpva" target="_blank" rel="noopener noreferrer" class="text-mdpva-cream/70 hover:text-mdpva-cream">Instagram</a>
+        </div>
+      </footer>
+    </main>
+
+    <script>
+      // When the site launches, open tabs (e.g. someone who scanned the QR code
+      // a minute early) reload into the real site by themselves.
+      const check = async () => {
+        if (document.visibilityState !== "visible") return;
+        try {
+          const res = await fetch("/__launch-status", { cache: "no-store" });
+          if (!res.ok) return;
+          const { launched } = await res.json();
+          if (launched) location.reload();
+        } catch {
+          /* offline or gate not deployed: try again later */
+        }
+      };
+      setInterval(check, 15000);
+      document.addEventListener("visibilitychange", check);
+    </script>
+  </body>
+</html>
