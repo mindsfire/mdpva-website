@@ -3,6 +3,7 @@ import { getCollection } from "astro:content";
 import Layout from "../layouts/Layout.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import { portrait } from "../lib/portrait";
 
 // Legacy content is intentionally hardcoded (one-time copy, edited in code),
 // unlike the CMS-driven collections. Placeholder story — user corrects.
@@ -42,11 +43,11 @@ const boardPreview = allBoardMembers
   .slice(0, 5);
 
 // Founders committee is a one-time historical record, hardcoded like the rest
-// of this page. Placeholder names — user corrects. Full 13-person roster
+// of this page. Full 19-person roster
 // lives on /founders; only a two-person sneak preview here.
 const foundersPreview = [
-  { name: "Sri H. R. Krishnappa", designation: "Founding President", photo: "/uploads/founder-hr-krishnappa.svg" },
-  { name: "Sri K. S. Ramegowda", designation: "Founding Vice President", photo: "/uploads/founder-ks-ramegowda.svg" },
+  { name: "N. Lakshminarayana", nameKn: "ಎನ್. ಲಕ್ಷ್ಮೀನಾರಾಯಣ", designation: "Founding President", photo: "/uploads/founder-001-n-lakshminarayana.jpg" },
+  { name: "L. Mahesh", nameKn: "ಎಲ್. ಮಹೇಶ್", designation: "Founding Vice President", photo: "/uploads/founder-002-l-mahesh.jpg" },
 ];
 ---
 
@@ -141,7 +142,7 @@ const foundersPreview = [
         </div>
         <h2 class="mb-4 font-serif text-[clamp(24px,2.8vw,34px)] font-normal">The founders committee</h2>
         <p class="text-[15px] leading-relaxed text-mdpva-body">
-          Thirteen photographers and videographers came together to register the association and
+          Nineteen photographers and videographers came together to register the association and
           give the district's image-makers a single professional voice.
         </p>
       </div>
@@ -151,10 +152,13 @@ const foundersPreview = [
             foundersPreview.map((founder) => (
               <figure class="m-0 flex flex-col items-center gap-3 text-center">
                 <img
-                  src={founder.photo}
+                  src={portrait(founder.photo)}
+                  width="480"
+                  height="480"
+                  decoding="async"
                   alt={`Portrait of ${founder.name}`}
                   loading="lazy"
-                  class="h-20 w-20 rounded-full border-2 border-mdpva-gold object-cover"
+                  class="h-20 w-20 rounded-full border-2 border-mdpva-gold object-cover object-top"
                 />
                 <figcaption>
                   <div class="font-serif text-[14px] leading-snug font-medium text-mdpva-ink">
@@ -205,7 +209,10 @@ const foundersPreview = [
           {
             boardPreview.map((m, i) => (
               <img
-                src={m.data.photo}
+                src={portrait(m.data.photo)}
+                width="480"
+                height="480"
+                decoding="async"
                 alt={m.data.name}
                 loading="lazy"
                 class={`h-14 w-14 rounded-full border-2 border-mdpva-gold object-cover ${i > 0 ? "-ml-3" : ""}`}

@@ -274,6 +274,7 @@ import "@fontsource/newsreader/500.css";
       .links a { color: var(--gold); }
       #undo { padding: 0; border: 0; background: none; color: #f08a7f; font: inherit; text-decoration: underline; cursor: pointer; }
 
+      #petals { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; }
       body[data-state="armed"], body[data-state="countdown"] { cursor: none; }
       body[data-state="setup"] #caption-hint { animation: none; opacity: 0.35; }
       body[data-state="countdown"] #caption-hint, body[data-state="countdown"] #lens-logo { opacity: 0; }
@@ -504,6 +505,178 @@ import "@fontsource/newsreader/500.css";
         }
       }
 
+
+      // ---- Celebration: rose petal shower ---------------------------------
+      // One canvas, pre-rendered petal sprites, ~170 petals at peak. Starts
+      // as the aperture begins to open and tapers off over ~11 seconds, then
+      // removes itself. Replay (rehearsal / dev): press P once the site shows.
+      const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let petalsRunning = false;
+
+      function petalSprite(c1: string, c2: string, c3: string, back: boolean) {
+        const w = 96, h = 112;
+        const cv = document.createElement("canvas");
+        cv.width = w; cv.height = h;
+        const g = cv.getContext("2d")!;
+        g.translate(w / 2, h / 2);
+        // Rose petal: narrow base at the bottom, broad rounded lip with a soft notch.
+        const path = new Path2D();
+        path.moveTo(0, 50);
+        path.bezierCurveTo(-14, 40, -44, 20, -42, -8);
+        path.bezierCurveTo(-41, -34, -22, -50, -8, -46);
+        path.quadraticCurveTo(0, -40, 8, -46);
+        path.bezierCurveTo(22, -50, 41, -34, 42, -8);
+        path.bezierCurveTo(44, 20, 14, 40, 0, 50);
+        path.closePath();
+        const grad = g.createRadialGradient(0, 40, 4, 0, -6, 62);
+        grad.addColorStop(0, c3);
+        grad.addColorStop(0.45, c1);
+        grad.addColorStop(1, c2);
+        g.fillStyle = grad;
+        g.fill(path);
+        g.save();
+        g.clip(path);
+        // Veins radiating from the base, and a soft sheen on the lip.
+        g.strokeStyle = "rgb(0 0 0 / 0.13)";
+        g.lineWidth = 1.2;
+        for (const a of [-0.55, -0.28, 0, 0.28, 0.55]) {
+          g.beginPath();
+          g.moveTo(0, 48);
+          g.quadraticCurveTo(a * 30, 10, a * 70, -42);
+          g.stroke();
+        }
+        const sheen = g.createLinearGradient(-30, -50, 20, 0);
+        sheen.addColorStop(0, "rgb(255 255 255 / 0.38)");
+        sheen.addColorStop(1, "rgb(255 255 255 / 0)");
+        g.fillStyle = sheen;
+        g.fillRect(-50, -55, 100, 70);
+        if (back) {
+          g.fillStyle = "rgb(60 0 20 / 0.28)";
+          g.fillRect(-50, -55, 100, 110);
+        }
+        g.restore();
+        g.lineWidth = 1.5;
+        g.strokeStyle = "rgb(0 0 0 / 0.18)";
+        g.stroke(path);
+        return cv;
+      }
+
+      function startPetals() {
+        if (petalsRunning) return;
+        petalsRunning = true;
+
+        const cv = document.createElement("canvas");
+        cv.id = "petals";
+        cv.setAttribute("aria-hidden", "true");
+        document.body.appendChild(cv);
+        const ctx = cv.getContext("2d")!;
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        let cw = 0, ch = 0;
+        const fit = () => {
+          cw = innerWidth; ch = innerHeight;
+          cv.width = Math.round(cw * dpr);
+          cv.height = Math.round(ch * dpr);
+        };
+        fit();
+        addEventListener("resize", fit);
+
+        // [mid, edge, highlight]: roses, pinks, plus a few marigolds.
+        const palette = [
+          ["#b3112f", "#6e0a1d", "#e0405a"],
+          ["#c2185b", "#7d0f3a", "#ee6fa0"],
+          ["#d83a62", "#8c1236", "#f58aa6"],
+          ["#ea6f93", "#b03560", "#fbc0cf"],
+          ["#f2a0b5", "#cf6a88", "#ffe0e8"],
+          ["#f7a600", "#c46a00", "#ffd45a"],
+          ["#ff7d12", "#c24a00", "#ffb35c"],
+        ].map(([a, b, c]) => [petalSprite(a, b, c, false), petalSprite(a, b, c, true)]);
+        const weights = [3, 3, 3, 2, 2, 1, 1];
+        const pool = weights.flatMap((w, i) => Array(w).fill(i));
+
+        const k = reduceMotion ? 0.2 : 1;
+        const PEAK = Math.round(170 * k);
+        const DURATION = reduceMotion ? 5000 : 11000;
+        const unit = Math.max(0.55, Math.min(cw, ch) / 1000) * (cw < 700 ? 1.2 : 1);
+
+        type P = {
+          x: number; y: number; vy: number; sway: number; swayF: number; ph: number;
+          rot: number; vr: number; fx: number; fy: number; fxs: number; fys: number;
+          size: number; s: number;
+        };
+        const petals: P[] = [];
+        const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+        const spawn = (initial: boolean) => {
+          const size = rnd(34, 72) * unit;
+          petals.push({
+            x: rnd(-0.05, 1.05) * cw,
+            y: initial ? rnd(-0.35, 0.55) * ch : rnd(-0.12, -0.02) * ch,
+            vy: rnd(90, 210) * unit * (initial ? 1.5 : 1),
+            sway: rnd(25, 90) * unit,
+            swayF: rnd(0.8, 1.9),
+            ph: rnd(0, 6.28),
+            rot: rnd(0, 6.28),
+            vr: rnd(-1.4, 1.4),
+            fx: rnd(0, 6.28), fy: rnd(0, 6.28),
+            fxs: reduceMotion ? 0 : rnd(1.5, 4),
+            fys: reduceMotion ? 0 : rnd(1, 3.2),
+            size,
+            s: pool[(Math.random() * pool.length) | 0],
+          });
+        };
+
+        const t0 = performance.now();
+        let last = t0, carry = 0, burstDone = false;
+        const frame = (now: number) => {
+          const dt = Math.min((now - last) / 1000, 0.05);
+          last = now;
+          const el = now - t0;
+
+          if (!burstDone) {
+            burstDone = true;
+            for (let i = 0; i < Math.round(110 * k); i++) spawn(true);
+          }
+          // Strong shower for ~2.5s, then an easing taper to zero.
+          if (el < DURATION) {
+            const f = el < 2500 ? 1 : Math.pow(1 - (el - 2500) / (DURATION - 2500), 1.6);
+            carry += dt * 70 * f * k;
+            while (carry >= 1) {
+              carry--;
+              if (petals.length < PEAK) spawn(false);
+            }
+          }
+
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, cw, ch);
+          const tt = el / 1000;
+          for (let i = petals.length - 1; i >= 0; i--) {
+            const p = petals[i];
+            p.y += p.vy * dt;
+            p.rot += p.vr * dt;
+            p.fx += p.fxs * dt;
+            p.fy += p.fys * dt;
+            const x = p.x + Math.sin(tt * p.swayF + p.ph) * p.sway;
+            if (p.y > ch + p.size) { petals.splice(i, 1); continue; }
+            const sx = Math.cos(p.fx), sy = Math.cos(p.fy);
+            const sprites = palette[p.s];
+            const img = sx * sy < 0 ? sprites[1] : sprites[0];
+            const w = p.size, h = p.size * (112 / 96);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.translate(x, p.y);
+            ctx.rotate(p.rot);
+            ctx.scale(Math.max(Math.abs(sx), 0.12), Math.max(Math.abs(sy), 0.25));
+            ctx.drawImage(img, -w / 2, -h / 2, w, h);
+          }
+
+          if (el < DURATION || petals.length) requestAnimationFrame(frame);
+          else {
+            removeEventListener("resize", fit);
+            cv.remove();
+            petalsRunning = false;
+          }
+        };
+        requestAnimationFrame(frame);
+      }
+
       // ---- States ---------------------------------------------------------
       type State = "setup" | "armed" | "countdown" | "done";
       let state: State = "setup";
@@ -566,6 +739,7 @@ import "@fontsource/newsreader/500.css";
         ringEl.style.opacity = "0";
         caption.style.opacity = "0";
         $("#lens").style.visibility = "hidden";
+        startPetals(); // shower begins as the shutter opens
         const startOffset = performance.now();
         const spin = () => {
           rotOffset = -40 * Math.min((performance.now() - startOffset) / 1500, 1);
@@ -603,6 +777,8 @@ import "@fontsource/newsreader/500.css";
           if (TRIGGER_KEYS.has(e.key)) e.preventDefault();
         } else if (state === "done" && rehearsal && (e.key === "r" || e.key === "R")) {
           location.reload();
+        } else if (state === "done" && rehearsal && (e.key === "p" || e.key === "P")) {
+          startPetals(); // replay the petal shower (rehearsal only)
         }
       });
 
@@ -616,6 +792,12 @@ import "@fontsource/newsreader/500.css";
 
       addEventListener("resize", layout);
       layout();
+
+      // Dev-only preview: /launch-stage?petals jumps straight to the revealed site.
+      if (import.meta.env.DEV && params.has("petals")) {
+        setState("done");
+        startPetals();
+      }
     </script>
   </body>
 </html>

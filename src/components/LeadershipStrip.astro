@@ -1,4 +1,5 @@
 ---
+import { portrait } from "../lib/portrait";
 import { getCollection } from "astro:content";
 
 const allMembers = await getCollection("board");
@@ -76,7 +77,10 @@ const initials = (name: string) =>
               <span class="absolute inset-0 rounded-full border-2 border-mdpva-gold" aria-hidden="true" />
               <span class="absolute inset-[5px] rounded-full border border-mdpva-accent/70" aria-hidden="true" />
               <img
-                src={member.data.photo}
+                src={portrait(member.data.photo)}
+                width="480"
+                height="480"
+                decoding="async"
                 alt={`Portrait of ${member.data.name}`}
                 class="absolute inset-[9px] h-[calc(100%-18px)] w-[calc(100%-18px)] rounded-full object-cover"
               />
