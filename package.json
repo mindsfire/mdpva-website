@@ -9,7 +9,10 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "portraits": "node scripts/make-portraits.mjs",
+    "predev": "node scripts/make-portraits.mjs",
+    "prebuild": "node scripts/make-portraits.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.3",
