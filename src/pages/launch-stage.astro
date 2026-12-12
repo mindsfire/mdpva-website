@@ -144,7 +144,16 @@ import "@fontsource/newsreader/500.css";
       }
       #iris { z-index: 2; }
       #blades line { stroke: rgb(201 188 126 / 0.30); stroke-width: 1.4; }
-      #ring { transition: opacity 0.5s; }
+      #ring {
+        transition: opacity 0.5s;
+        /* Slow, continuous turn of the lens ring, ticks and wording (one turn / 50s). */
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: ring-turn 50s linear infinite;
+        will-change: transform;
+      }
+      @keyframes ring-turn { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { #ring { animation: none; } }
       #ring-inner { fill: none; stroke: rgb(201 188 126 / 0.55); stroke-width: 2; }
       #ring-outer { fill: none; stroke: rgb(201 188 126 / 0.18); stroke-width: 1; }
       #ticks line { stroke: rgb(201 188 126 / 0.45); stroke-width: 1.4; }
