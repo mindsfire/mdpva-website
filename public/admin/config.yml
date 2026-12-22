@@ -2,7 +2,10 @@ backend:
   name: github
   repo: mindsfire/mdpva-website
   branch: main
-  base_url: https://mdpva-cms-auth.sandeshparjanya.workers.dev
+  # Username/password accounts, served by the worker in cms-accounts/.
+  # See ignition/CMS-SETUP.md.
+  auth_type: additions
+  base_url: https://mdpva-cms-accounts.sandeshparjanya.workers.dev
 
 site_url: https://mdpva.org
 logo_url: https://mdpva.org/uploads/mdpva-logo.png

@@ -2,96 +2,66 @@
 
 The content editor lives at **`https://mdpva.org/admin`**. It reads
 `public/admin/config.yml` and commits Markdown straight to the `main` branch of
-`mindsfire/mdpva-website` — which triggers a Cloudflare redeploy. No database, no
-backend to run.
+`mindsfire/mdpva-website` — which triggers a Cloudflare redeploy. The content
+has no database.
 
-The only one-time setup is **GitHub login**, which needs a tiny OAuth worker on
-Cloudflare. ~15 minutes, done once.
-
-> Until the worker below is deployed and `base_url` is filled in, `/admin` loads
-> but "Sign in with GitHub" will not complete.
-
----
-
-## 1. Create a GitHub OAuth App
-
-1. Go to **GitHub → Settings → Developer settings → OAuth Apps → New OAuth App**
-   (https://github.com/settings/developers) — do this while signed in as the
-   **sandeshmindsfire** account (the one with access to `mindsfire/mdpva-website`).
-2. Fill in:
-   - **Application name**: `MDPVA CMS`
-   - **Homepage URL**: `https://mdpva.org`
-   - **Authorization callback URL**: `https://mdpva-cms-auth.<your-subdomain>.workers.dev/callback`
-     (you'll get the real worker URL in step 2 — come back and edit this after)
-3. Click **Register application**
-4. Copy the **Client ID**, then **Generate a new client secret** and copy it too.
+People sign in with a **username and password**. Accounts are handled by
+[Sveltia CMS Additions](https://sveltiacms.app/en/docs/additions), a small
+Cloudflare Worker (`mdpva-cms-accounts`, Mindsfire account) whose config lives in
+[`cms-accounts/`](../cms-accounts). The site itself stays fully static.
 
 ---
 
-## 2. Deploy the OAuth worker
+## 1. First-time setup
 
-This is the official `sveltia-cms-auth` worker — it does the GitHub login
-handshake and nothing else.
-
-**Option A — from your machine (recommended):**
-
-```sh
-git clone https://github.com/sveltia/sveltia-cms-auth.git
-cd sveltia-cms-auth
-npm install
-npx wrangler deploy
-```
-
-After it deploys, note the worker URL, e.g.
-`https://mdpva-cms-auth.<your-subdomain>.workers.dev`.
-
-Then set the secrets (paste each value when prompted):
-
-```sh
-npx wrangler secret put GITHUB_CLIENT_ID
-npx wrangler secret put GITHUB_CLIENT_SECRET
-npx wrangler secret put ALLOWED_DOMAINS   # enter: mdpva.org
-```
-
-**Option B — Cloudflare dashboard:** Workers & Pages → Create → import the
-`sveltia/sveltia-cms-auth` repo, deploy, then add the same three variables under
-the worker's **Settings → Variables and Secrets**.
-
----
-
-## 3. Wire it up
-
-1. In the **GitHub OAuth App**, set the **Authorization callback URL** to:
-   `https://<your-worker-url>/callback`
-2. In **`public/admin/config.yml`**, replace the `base_url` placeholder:
-   ```yaml
-   backend:
-     name: github
-     repo: mindsfire/mdpva-website
-     branch: main
-     base_url: https://<your-worker-url>   # e.g. https://mdpva-cms-auth.<subdomain>.workers.dev
+1. **Deploy the worker** from `cms-accounts/`:
+   ```sh
+   npm install
+   CLOUDFLARE_ACCOUNT_ID=<Mindsfire account id> npx wrangler deploy
    ```
-   (`repo` is already correct — only `base_url` needs the real worker URL.)
-3. Commit + push that change (triggers a Cloudflare redeploy).
+2. **Set the admin secret**, a random value of at least 32 characters
+   (`openssl rand -base64 32`). Keep it in a password manager, never in the repo:
+   ```sh
+   CLOUDFLARE_ACCOUNT_ID=<Mindsfire account id> npx wrangler secret put ADMIN_SECRET
+   ```
+3. **Run the setup wizard**: open `https://mdpva.org/admin`, choose
+   **Use Admin Secret**, and enter it. The wizard creates the first admin, then
+   a GitHub App. Install the app on **Only select repositories** with just
+   `mindsfire/mdpva-website`.
 
 ---
 
-## 4. Log in and publish
+## 2. Manage people
 
-1. Visit `https://mdpva.org/admin`
-2. Click **Sign in with GitHub** → authorize
-3. Create/edit an entry under any collection (Sponsors, Events, Gallery, Pages,
-   Homepage Hero Slides), fill the fields, **Save**.
-   - Saving commits straight to `main` (`publish_mode: simple`, no editorial
-     workflow/drafts) → Cloudflare rebuilds → live in ~1–2 min.
+In the CMS, open **Administration** then **Users**.
+
+- **Add someone**: **Add User**, role **Editor**. The CMS shows a temporary
+  password once; they choose their own (12+ characters) at first sign-in.
+- **Forgotten password**: **Reset Password** in the menu next to their name gives
+  a new temporary password. There are no automatic reset emails.
+- **Remove access**: disable or delete the account there.
+- **Keep GitHub sign-in for the team**: turn on **Allow signing in with GitHub**
+  under **Sign-In**, and set each person's GitHub username on their account.
+- **No admin can sign in**: open the wizard with the admin secret and use
+  **Reset Admin Password**.
+
+---
+
+## 3. Publish
+
+Create or edit an entry, then **Save**. Saving commits straight to `main`
+(`publish_mode: simple`, no drafts or review), Cloudflare rebuilds, and the change
+is live in about 1-2 minutes.
 
 ---
 
 ## Notes
 
-- **Who can log in**: anyone with push access to `mindsfire/mdpva-website`. Add
-  collaborators in GitHub to give editors CMS access — there is no separate
-  MDPVA-specific permission system.
+- **Who can log in**: people with an account under **Administration > Users**.
+  Editors can edit every section; roles can't be limited to certain sections.
+- **Updating the accounts worker**: change the `@sveltia/cms-additions` version in
+  `cms-accounts/package.json`, run `npm install`, and deploy again. It is not
+  deployed by the site's GitHub Action.
 - **Images — compress before uploading**: uploads land in `public/uploads/` and
   are referenced as `/uploads/<file>`. The build does **not** resize or compress
   them, and each upload is committed into git permanently. Before uploading a
